@@ -236,22 +236,6 @@
    const raw_ptr<BrowserWindowInterface> browser_;
    const raw_ptr<ExtensionsMenuHandler> menu_handler_;
  
---- a/chrome/browser/ui/webui/extensions/extensions_ui.cc
-+++ b/chrome/browser/ui/webui/extensions/extensions_ui.cc
-@@ -107,6 +107,13 @@ content::WebUIDataSource* CreateAndAddEx
-       {"learnMore", IDS_LEARN_MORE},
-       {"menu", IDS_MENU},
-       {"noSearchResults", IDS_SEARCH_NO_RESULTS},
-+      {"heliumExtensionKindLabel", IDS_HELIUM_EXTENSION_KIND_LABEL},
-+      {"heliumExtensionKindAll", IDS_HELIUM_EXTENSION_KIND_ALL},
-+      {"heliumExtensionKindChrome", IDS_HELIUM_EXTENSION_KIND_CHROME},
-+      {"heliumExtensionKindFirefox", IDS_HELIUM_EXTENSION_KIND_FIREFOX},
-+      {"heliumGetChromeExtensions", IDS_HELIUM_GET_CHROME_EXTENSIONS},
-+      {"heliumGetFirefoxAddons", IDS_HELIUM_GET_FIREFOX_ADDONS},
-+      {"heliumNoExtensionsOfKind", IDS_HELIUM_NO_EXTENSIONS_OF_KIND},
-       {"ok", IDS_OK},
-       {"save", IDS_SAVE},
-       {"searchResultsPlural", IDS_SEARCH_RESULTS_PLURAL},
 --- a/chrome/browser/resources/extensions/item_list.css
 +++ b/chrome/browser/resources/extensions/item_list.css
 @@ -120,3 +120,43 @@ managed-footnote {
@@ -358,11 +342,13 @@
  
    override willUpdate(changedProperties: PropertyValues<this>) {
      super.willUpdate(changedProperties);
-@@ -134,17 +164,21 @@ export class ExtensionsItemListElement e
+@@ -134,17 +164,23 @@ export class ExtensionsItemListElement e
        this.computedFilter_ = this.computeFilter_();
      }
  
-+    const kindChanged = changedProperties.has('extensionKind_');
++    const changedPrivateProperties =
++        changedProperties as Map<PropertyKey, unknown>;
++    const kindChanged = changedPrivateProperties.has('extensionKind_');
      if (changedProperties.has('filter') ||
 -        changedProperties.has('extensions')) {
 -      this.filteredExtensions_ = this.computedFilter_ ?
@@ -387,7 +373,7 @@
            this.apps.filter(app => this.computedFilter_!(app)) :
            this.apps;
        this.shownAppsCount_ = this.filteredApps_.length;
-@@ -288,8 +322,59 @@ export class ExtensionsItemListElement e
+@@ -288,8 +324,59 @@ export class ExtensionsItemListElement e
    }
  
    protected shouldShowEmptySearchMessage_(): boolean {
@@ -497,6 +483,22 @@
      <div id="extensions-section" ?hidden="${!this.shownExtensionsCount_}">
        <!-- section-header needs to left-align with the grid content below, and
             the easiest way to achieve this is to make it a grid as well. -->
+--- a/chrome/browser/ui/webui/extensions/extensions_ui.cc
++++ b/chrome/browser/ui/webui/extensions/extensions_ui.cc
+@@ -107,6 +107,13 @@ content::WebUIDataSource* CreateAndAddEx
+       {"learnMore", IDS_LEARN_MORE},
+       {"menu", IDS_MENU},
+       {"noSearchResults", IDS_SEARCH_NO_RESULTS},
++      {"heliumExtensionKindLabel", IDS_HELIUM_EXTENSION_KIND_LABEL},
++      {"heliumExtensionKindAll", IDS_HELIUM_EXTENSION_KIND_ALL},
++      {"heliumExtensionKindChrome", IDS_HELIUM_EXTENSION_KIND_CHROME},
++      {"heliumExtensionKindFirefox", IDS_HELIUM_EXTENSION_KIND_FIREFOX},
++      {"heliumGetChromeExtensions", IDS_HELIUM_GET_CHROME_EXTENSIONS},
++      {"heliumGetFirefoxAddons", IDS_HELIUM_GET_FIREFOX_ADDONS},
++      {"heliumNoExtensionsOfKind", IDS_HELIUM_NO_EXTENSIONS_OF_KIND},
+       {"ok", IDS_OK},
+       {"save", IDS_SAVE},
+       {"searchResultsPlural", IDS_SEARCH_RESULTS_PLURAL},
 --- a/tools/typescript/definitions/developer_private.d.ts
 +++ b/tools/typescript/definitions/developer_private.d.ts
 @@ -258,6 +258,7 @@ declare global {
