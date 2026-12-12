@@ -8,7 +8,6 @@
 #include <optional>
 #include <utility>
 
-#include "base/containers/contains.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -200,7 +199,7 @@ void ConvertPermissions(base::DictValue& manifest,
 
     // Chromium's userScripts API only exists in Manifest V3 and is unrelated
     // to Firefox's Manifest V2 one.
-    if (base::Contains(kFirefoxOnlyPermissions, name) ||
+    if (std::ranges::contains(kFirefoxOnlyPermissions, name) ||
         (name == "userScripts" && manifest_version < 3)) {
       warnings.push_back(
           base::StrCat({"Permission not supported in Helium: ", name}));
@@ -433,9 +432,9 @@ void FixDefaultLocale(const base::FilePath& dir, base::DictValue& manifest) {
 
   if (names.empty()) {
     manifest.Remove("default_locale");
-  } else if (base::Contains(names, "en")) {
+  } else if (std::ranges::contains(names, "en")) {
     manifest.Set("default_locale", "en");
-  } else if (base::Contains(names, "en_US")) {
+  } else if (std::ranges::contains(names, "en_US")) {
     manifest.Set("default_locale", "en_US");
   } else {
     manifest.Set("default_locale", names.front());

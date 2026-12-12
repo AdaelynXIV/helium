@@ -30,17 +30,24 @@
          <message name="IDS_EXTENSIONS_BLOCKLISTED_MALWARE" desc="The text explaining the reason for disabling extension or app. The extension in question contains malware.">
 --- a/chrome/browser/ui/views/extensions/extensions_menu_main_page_view.cc
 +++ b/chrome/browser/ui/views/extensions/extensions_menu_main_page_view.cc
-@@ -55,6 +55,10 @@
- 
- #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
- #include "extensions/common/extension_urls.h"
+@@ -12,6 +12,8 @@
+ #include "base/functional/bind.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/metrics/user_metrics.h"
 +#include "chrome/browser/extensions/firefox/xpi_installer.h"
 +#include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/browser_element_identifiers.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/chrome_pages.h"
+@@ -51,6 +53,8 @@
+ #include "ui/views/style/typography.h"
+ #include "ui/views/view.h"
+ #include "ui/views/view_class_properties.h"
 +#include "ui/base/window_open_disposition.h"
 +#include "url/gurl.h"
- #endif
+ #include "ui/views/view_utils.h"
  
- namespace {
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 @@ -79,6 +83,14 @@ ExtensionsMenuEntryView* GetAsMenuEntry(
    return views::AsViewClass<ExtensionsMenuEntryView>(view);
  }
@@ -332,17 +339,19 @@
      };
    }
  
-@@ -126,6 +153,9 @@ export class ExtensionsItemListElement e
+@@ -126,6 +153,11 @@ export class ExtensionsItemListElement e
    protected accessor shownExtensionsCount_: number = 0;
    protected accessor showSafetyCheckReviewPanel_: boolean = false;
    private accessor reviewPanelShown_: boolean = false;
 +  protected accessor extensionKind_: ExtensionKind = loadExtensionKind();
 +  protected readonly extensionKinds_: ExtensionKind[] =
 +      ['all', 'chrome', 'firefox'];
++  protected readonly chromeWebStoreUrl_: string = CHROME_WEB_STORE_URL;
++  protected readonly firefoxAddonsUrl_: string = FIREFOX_ADDONS_URL;
  
    override willUpdate(changedProperties: PropertyValues<this>) {
      super.willUpdate(changedProperties);
-@@ -134,17 +164,23 @@ export class ExtensionsItemListElement e
+@@ -134,17 +166,23 @@ export class ExtensionsItemListElement e
        this.computedFilter_ = this.computeFilter_();
      }
  
@@ -373,7 +382,7 @@
            this.apps.filter(app => this.computedFilter_!(app)) :
            this.apps;
        this.shownAppsCount_ = this.filteredApps_.length;
-@@ -288,8 +324,59 @@ export class ExtensionsItemListElement e
+@@ -288,10 +326,55 @@ export class ExtensionsItemListElement e
    }
  
    protected shouldShowEmptySearchMessage_(): boolean {
@@ -420,21 +429,17 @@
 +
 +  protected showChromeStoreLink_(): boolean {
 +    return this.extensionKind_ !== 'firefox';
-+  }
-+
+   }
+ 
 +  protected showFirefoxStoreLink_(): boolean {
 +    return this.extensionKind_ !== 'chrome';
 +  }
 +
-+  protected get chromeWebStoreUrl_(): string {
-+    return CHROME_WEB_STORE_URL;
-+  }
 +
-+  protected get firefoxAddonsUrl_(): string {
-+    return FIREFOX_ADDONS_URL;
-   }
- 
++
    protected onNoExtensionsClick_(e: Event) {
+     if ((e.target as HTMLElement).tagName === 'A') {
+       chrome.metricsPrivate.recordUserAction('Options_GetMoreExtensions');
 --- a/chrome/browser/resources/extensions/item_list.html.ts
 +++ b/chrome/browser/resources/extensions/item_list.html.ts
 @@ -32,11 +32,45 @@ export function getHtml(this: Extensions
@@ -483,6 +488,27 @@
      <div id="extensions-section" ?hidden="${!this.shownExtensionsCount_}">
        <!-- section-header needs to left-align with the grid content below, and
             the easiest way to achieve this is to make it a grid as well. -->
+--- a/chrome/common/extensions/api/developer_private.webidl
++++ b/chrome/common/extensions/api/developer_private.webidl
+@@ -258,6 +258,8 @@ dictionary ExtensionInfo {
+   required boolean isAffectedByMV2Deprecation;
+   required boolean canUploadAsAccountExtension;
+   required boolean canShowReviewPrompt;
++  // Whether Helium installed this extension from a Firefox add-on.
++  boolean isFirefoxAddon;
+ };
+ 
+ dictionary ProfileInfo {
+--- a/tools/typescript/definitions/developer_private.d.ts
++++ b/tools/typescript/definitions/developer_private.d.ts
+@@ -258,6 +258,7 @@ declare global {
+         isAffectedByMV2Deprecation: boolean;
+         canUploadAsAccountExtension: boolean;
+         canShowReviewPrompt: boolean;
++        isFirefoxAddon?: boolean;
+       }
+ 
+       export interface ProfileInfo {
 --- a/chrome/browser/ui/webui/extensions/extensions_ui.cc
 +++ b/chrome/browser/ui/webui/extensions/extensions_ui.cc
 @@ -107,6 +107,13 @@ content::WebUIDataSource* CreateAndAddEx
@@ -499,16 +525,6 @@
        {"ok", IDS_OK},
        {"save", IDS_SAVE},
        {"searchResultsPlural", IDS_SEARCH_RESULTS_PLURAL},
---- a/tools/typescript/definitions/developer_private.d.ts
-+++ b/tools/typescript/definitions/developer_private.d.ts
-@@ -258,6 +258,7 @@ declare global {
-         isAffectedByMV2Deprecation: boolean;
-         canUploadAsAccountExtension: boolean;
-         canShowReviewPrompt: boolean;
-+        isFirefoxAddon?: boolean;
-       }
- 
-       export interface ProfileInfo {
 --- a/chrome/browser/extensions/api/developer_private/developer_private_event_router.h
 +++ b/chrome/browser/extensions/api/developer_private/developer_private_event_router.h
 @@ -121,6 +121,7 @@ class DeveloperPrivateEventRouter : publ
@@ -557,14 +573,3 @@
    // The icon. This section must come last as it moves `info`.
    ExtensionResource icon = IconsInfo::GetIconResource(
        &extension, extension_misc::EXTENSION_ICON_MEDIUM,
---- a/chrome/common/extensions/api/developer_private.webidl
-+++ b/chrome/common/extensions/api/developer_private.webidl
-@@ -258,6 +258,8 @@ dictionary ExtensionInfo {
-   required boolean isAffectedByMV2Deprecation;
-   required boolean canUploadAsAccountExtension;
-   required boolean canShowReviewPrompt;
-+  // Whether Helium installed this extension from a Firefox add-on.
-+  boolean isFirefoxAddon;
- };
- 
- dictionary ProfileInfo {

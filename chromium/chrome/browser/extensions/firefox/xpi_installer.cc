@@ -23,6 +23,7 @@
 #include "components/extstore_fixups/resources/grit/extstore_fixups_resources.h"
 #include "components/services/unzip/content/unzip_service.h"
 #include "components/services/unzip/public/cpp/unzip.h"
+#include "components/services/unzip/public/mojom/unzipper.mojom.h"
 #include "content/public/browser/browser_thread.h"
 #include "crypto/sha2.h"
 #include "extensions/browser/crx_installer.h"
