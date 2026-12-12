@@ -273,6 +273,7 @@ helium/core/clear-data-on-exit.patch
 helium/core/enable-crlset-compact-serials.patch
 helium/core/widevine-vmp.patch
 helium/core/drm-consent.patch
+helium/core/firefox-extension-support.patch
 
 helium/core/containers/flag.patch
 

@@ -18,6 +18,12 @@ generate_grd("extstore_fixups_grd") {
         "manifest.json",
         "chrome-webstore.js",
         "chrome-webstore-main.js",
+        "addons-mozilla.js",
+
+        # Not content scripts: copied into converted Firefox add-ons by
+        # //chrome/browser/extensions/firefox.
+        "browser-polyfill.js",
+        "firefox-compat.js",
     ]
 }
 

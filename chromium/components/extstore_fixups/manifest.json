@@ -20,6 +20,12 @@
       "run_at": "document_start",
       "world": "ISOLATED",
       "js": [ "chrome-webstore.js" ]
+    },
+    {
+      "matches": [ "https://addons.mozilla.org/*" ],
+      "run_at": "document_idle",
+      "world": "ISOLATED",
+      "js": [ "addons-mozilla.js" ]
     }
   ]
 }

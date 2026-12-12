@@ -66,6 +66,33 @@ source for [Terms of Use](https://helium.computer/terms) and
 [Privacy Policy](https://helium.computer/privacy) documents, along with their
 full change history.
 
+## Firefox add-ons
+This fork can also install Firefox add-ons. On
+[addons.mozilla.org](https://addons.mozilla.org/), an extension's
+"Download Firefox" button becomes "Add to Helium". Clicking it downloads the
+add-on, which Helium converts into a Chromium extension and installs after the
+usual permission prompt.
+
+Firefox and Chromium both implement the WebExtensions API, so the conversion
+mostly translates the manifest and provides the `browser.*` namespace with
+Mozilla's [webextension-polyfill](https://github.com/mozilla/webextension-polyfill).
+What doesn't carry over:
+
+- Firefox-only APIs such as `contextualIdentities`, `theme`, `dns` and
+  `webRequest.filterResponseData()` aren't available.
+- In Manifest V3 add-ons, background scripts run in a service worker, so they
+  can't use the DOM. Sidebars become side panels; in Manifest V2 add-ons they
+  aren't available.
+- Themes, dictionaries and language packs can't be installed.
+- Converted add-ons don't update on their own. Installing a newer version from
+  addons.mozilla.org updates the existing one and keeps its data.
+
+`.xpi` files from other sites are only installed if the
+`ExtensionInstallSources` policy allows the site, like other extensions from
+outside a store. The code lives in
+[chrome/browser/extensions/firefox](chromium/chrome/browser/extensions/firefox/)
+and [patches/helium/core/firefox-extension-support.patch](patches/helium/core/firefox-extension-support.patch).
+
 ## Development
 macOS and Linux are our primary development platforms, so they're the
 recommended development environment for community contributions.
@@ -102,6 +129,11 @@ Helium includes some patches from other open source Chromium projects:
 - [Brave](https://github.com/brave/brave-core)
 
 All patches are sorted by vendor in the [patches](patches/) directory of this repo.
+
+### webextension-polyfill
+Firefox add-on support uses Mozilla's
+[webextension-polyfill](https://github.com/mozilla/webextension-polyfill),
+licensed under MPL-2.0.
 
 ## License
 All code, patches, modified portions of imported code or patches, and
