@@ -73,6 +73,10 @@ This fork can also install Firefox add-ons. On
 add-on, which Helium converts into a Chromium extension and installs after the
 usual permission prompt.
 
+The Extensions page and the extensions menu in the toolbar can show all
+extensions, only Chrome extensions or only Firefox add-ons, and link to the
+matching store.
+
 Firefox and Chromium both implement the WebExtensions API, so the conversion
 mostly translates the manifest and provides the `browser.*` namespace with
 Mozilla's [webextension-polyfill](https://github.com/mozilla/webextension-polyfill).

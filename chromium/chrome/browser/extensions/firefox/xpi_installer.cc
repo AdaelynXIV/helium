@@ -26,9 +26,12 @@
 #include "content/public/browser/browser_thread.h"
 #include "crypto/sha2.h"
 #include "extensions/browser/crx_installer.h"
+#include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_creator.h"
 #include "extensions/browser/install/crx_install_error.h"
 #include "extensions/browser/load_error_reporter.h"
+#include "extensions/browser/pref_types.h"
+#include "extensions/common/extension.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "url/url_constants.h"
 
@@ -40,6 +43,11 @@ constexpr char kAmoHost[] = "addons.mozilla.org";
 constexpr base::FilePath::CharType kKeysDirName[] =
     FILE_PATH_LITERAL("Helium Firefox Add-on Keys");
 constexpr char kUnpackedDirName[] = "unpacked";
+
+// Set on extensions installed from Firefox add-ons, to the add-on's Gecko ID.
+constexpr extensions::PrefMap kFirefoxAddonIdPref = {
+    "helium_firefox_addon_id", extensions::PrefType::kString,
+    extensions::PrefScope::kExtensionSpecific};
 
 std::optional<base::FilePath> CreateWorkDir() {
   base::FilePath dir;
@@ -54,8 +62,8 @@ std::optional<base::FilePath> CreateWorkDir() {
 }
 
 // Blocking. Converts the add-on extracted into `work_dir` and packs it as a
-// CRX, returning the CRX's path or a user-facing error.
-base::expected<base::FilePath, std::string> ConvertAndPack(
+// CRX, returning the CRX's path and the add-on's ID, or a user-facing error.
+base::expected<ConvertedXpi, std::string> ConvertAndPack(
     const base::FilePath& work_dir,
     const base::FilePath& keys_dir,
     const std::string& polyfill) {
@@ -88,7 +96,7 @@ base::expected<base::FilePath, std::string> ConvertAndPack(
                    extensions::ExtensionCreator::kOverwriteCRX)) {
     return base::unexpected(base::UTF16ToUTF8(creator.error_message()));
   }
-  return crx_path;
+  return ConvertedXpi{crx_path, conversion->addon_id};
 }
 
 }  // namespace
@@ -97,6 +105,14 @@ bool IsXpiDownload(const download::DownloadItem& item) {
   return item.GetMimeType() == kXpiMimeType ||
          item.GetOriginalMimeType() == kXpiMimeType ||
          item.GetTargetFilePath().MatchesExtension(FILE_PATH_LITERAL(".xpi"));
+}
+
+bool IsFirefoxAddon(content::BrowserContext* context,
+                    const extensions::ExtensionId& id) {
+  std::string addon_id;
+  return extensions::ExtensionPrefs::Get(context)->ReadPrefAsString(
+             id, kFirefoxAddonIdPref, &addon_id) &&
+         !addon_id.empty();
 }
 
 bool IsXpiInstallAllowed(Profile* profile, const download::DownloadItem& item) {
@@ -184,11 +200,12 @@ void XpiInstaller::OnUnzipped(bool success) {
 }
 
 void XpiInstaller::OnConverted(
-    base::expected<base::FilePath, std::string> crx_path) {
-  if (!crx_path.has_value()) {
-    Fail(crx_path.error());
+    base::expected<ConvertedXpi, std::string> converted) {
+  if (!converted.has_value()) {
+    Fail(converted.error());
     return;
   }
+  addon_id_ = converted->addon_id;
 
   Profile* profile = profile_.get();
   if (!profile) {
@@ -209,13 +226,19 @@ void XpiInstaller::OnConverted(
       extensions::CrxInstaller::OffStoreInstallAllowedFromSettingsPage);
   crx_installer_->AddInstallerCallback(base::BindOnce(
       &XpiInstaller::OnInstalled, scoped_refptr<XpiInstaller>(this)));
-  crx_installer_->InstallCrx(*crx_path);
+  crx_installer_->InstallCrx(converted->crx_path);
 }
 
 void XpiInstaller::OnInstalled(
     const std::optional<extensions::CrxInstallError>& error) {
   // CrxInstaller reports its own errors.
-  crx_installer_.reset();
+  scoped_refptr<extensions::CrxInstaller> installer = std::move(crx_installer_);
+  Profile* profile = profile_.get();
+  if (!error && profile && installer->extension()) {
+    // Lets the extensions page and menu tell Firefox add-ons apart.
+    extensions::ExtensionPrefs::Get(profile)->SetStringPref(
+        installer->extension()->id(), kFirefoxAddonIdPref, addon_id_);
+  }
   Finish(!error.has_value());
 }
 

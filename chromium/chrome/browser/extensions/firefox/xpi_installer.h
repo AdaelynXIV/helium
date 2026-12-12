@@ -14,6 +14,7 @@
 #include "base/memory/ref_counted.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/expected.h"
+#include "extensions/common/extension_id.h"
 #include "url/gurl.h"
 
 class ExtensionInstallPrompt;
@@ -21,6 +22,10 @@ class Profile;
 
 namespace base {
 class SequencedTaskRunner;
+}
+
+namespace content {
+class BrowserContext;
 }
 
 namespace download {
@@ -44,6 +49,17 @@ bool IsXpiDownload(const download::DownloadItem& item);
 // them. Other sites need the ExtensionInstallSources policy, like off-store
 // Chromium extensions do.
 bool IsXpiInstallAllowed(Profile* profile, const download::DownloadItem& item);
+
+// Whether the extension `id` was installed from a Firefox add-on.
+bool IsFirefoxAddon(content::BrowserContext* context,
+                    const extensions::ExtensionId& id);
+
+// A Firefox add-on converted and packed as a CRX.
+struct ConvertedXpi {
+  base::FilePath crx_path;
+  // The add-on's Gecko ID.
+  std::string addon_id;
+};
 
 // Installs a Firefox add-on: extracts it in a sandboxed process, converts it
 // (see xpi_converter.h), packs it as a CRX signed with a key kept per add-on
@@ -76,7 +92,7 @@ class XpiInstaller : public base::RefCounted<XpiInstaller> {
   void Begin();
   void OnWorkDirCreated(std::optional<base::FilePath> work_dir);
   void OnUnzipped(bool success);
-  void OnConverted(base::expected<base::FilePath, std::string> crx_path);
+  void OnConverted(base::expected<ConvertedXpi, std::string> converted);
   void OnInstalled(const std::optional<extensions::CrxInstallError>& error);
   void Fail(const std::string& message);
   void Finish(bool success);
@@ -93,6 +109,8 @@ class XpiInstaller : public base::RefCounted<XpiInstaller> {
   std::string polyfill_;
   // Temporary directory for the extracted add-on and the packed CRX.
   base::FilePath work_dir_;
+  // The add-on's Gecko ID, once converted.
+  std::string addon_id_;
 
   scoped_refptr<base::SequencedTaskRunner> file_task_runner_;
   scoped_refptr<extensions::CrxInstaller> crx_installer_;
