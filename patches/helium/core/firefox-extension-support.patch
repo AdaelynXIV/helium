@@ -1,6 +1,6 @@
 --- a/chrome/browser/extensions/BUILD.gn
 +++ b/chrome/browser/extensions/BUILD.gn
-@@ -855,6 +855,10 @@ source_set("extensions") {
+@@ -855,6 +855,12 @@ source_set("extensions") {
        "extension_view_host_web_modal_handler.h",
        "external_install_error_desktop.cc",
        "external_install_error_desktop.h",
@@ -8,9 +8,19 @@
 +      "firefox/xpi_converter.h",
 +      "firefox/xpi_installer.cc",
 +      "firefox/xpi_installer.h",
++      "firefox/xpi_navigation_throttle.cc",
++      "firefox/xpi_navigation_throttle.h",
        "theme_installed_infobar_delegate.cc",
        "theme_installed_infobar_delegate.h",
        "warning_badge_service.cc",
+@@ -1100,6 +1106,7 @@ source_set("extensions") {
+       "//rlz/buildflags",
+       "//services/audio/public/cpp",
+       "//services/data_decoder/public/cpp",
++      "//services/network/public/cpp",
+       "//services/network/public/mojom",
+       "//services/service_manager/public/cpp",
+       "//services/service_manager/public/mojom",
 --- a/chrome/browser/download/download_crx_util.h
 +++ b/chrome/browser/download/download_crx_util.h
 @@ -30,6 +30,12 @@ namespace download_crx_util {
