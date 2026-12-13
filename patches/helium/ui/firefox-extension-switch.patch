@@ -1,6 +1,6 @@
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -13444,6 +13444,27 @@ Check your passwords anytime in <ph name
+@@ -13444,6 +13444,24 @@ Check your passwords anytime in <ph name
          <message name="IDS_EXTENSIONS_INSTALL_LOCATION_HELIUM" desc="The text explaining the the installation location is a Helium component.">
            Helium component
          </message>
@@ -9,9 +9,6 @@
 +        </message>
 +        <message name="IDS_HELIUM_EXTENSION_KIND_ALL" desc="Button that shows both Chrome extensions and Firefox add-ons.">
 +          All
-+        </message>
-+        <message name="IDS_HELIUM_EXTENSION_KIND_CHROME" desc="Button that shows only Chrome extensions.">
-+          Chrome
 +        </message>
 +        <message name="IDS_HELIUM_EXTENSION_KIND_FIREFOX" desc="Button that shows only extensions installed from Firefox add-ons.">
 +          Firefox
@@ -93,16 +90,20 @@
  
    // Add vertical spacing in between menu entries.
    if (index > 0) {
-@@ -669,4 +688,91 @@ ExtensionsMenuMainPageView::CreateManage
+@@ -669,4 +688,95 @@ ExtensionsMenuMainPageView::CreateManage
                     kExtensionsMenuManageExtensionsElementId);
  }
  
 +views::Builder<views::BoxLayoutView>
 +ExtensionsMenuMainPageView::CreateKindSwitchBuilder(gfx::Insets margins) {
-+  constexpr std::array<std::pair<ExtensionKind, int>, 3> kKinds = {{
-+      {ExtensionKind::kAll, IDS_HELIUM_EXTENSION_KIND_ALL},
-+      {ExtensionKind::kChrome, IDS_HELIUM_EXTENSION_KIND_CHROME},
-+      {ExtensionKind::kFirefox, IDS_HELIUM_EXTENSION_KIND_FIREFOX},
++  // "Chrome" is a brand name, kept out of the .grd files so that Helium's
++  // name substitution doesn't turn it into "Helium".
++  const std::array<std::pair<ExtensionKind, std::u16string>, 3> kKinds = {{
++      {ExtensionKind::kAll,
++       l10n_util::GetStringUTF16(IDS_HELIUM_EXTENSION_KIND_ALL)},
++      {ExtensionKind::kChrome, u"Chrome"},
++      {ExtensionKind::kFirefox,
++       l10n_util::GetStringUTF16(IDS_HELIUM_EXTENSION_KIND_FIREFOX)},
 +  }};
 +
 +  auto builder =
@@ -116,7 +117,7 @@
 +    builder.AddChild(
 +        views::Builder<views::MdTextButton>()
 +            .CopyAddressTo(&kind_buttons_[i])
-+            .SetText(l10n_util::GetStringUTF16(kKinds[i].second))
++            .SetText(kKinds[i].second)
 +            .SetCallback(base::BindRepeating(
 +                &ExtensionsMenuMainPageView::SetKind, base::Unretained(this),
 +                kKinds[i].first)));
@@ -499,6 +500,31 @@
  };
  
  dictionary ProfileInfo {
+--- a/chrome/browser/ui/webui/extensions/extensions_ui.cc
++++ b/chrome/browser/ui/webui/extensions/extensions_ui.cc
+@@ -107,6 +107,12 @@ content::WebUIDataSource* CreateAndAddEx
+       {"learnMore", IDS_LEARN_MORE},
+       {"menu", IDS_MENU},
+       {"noSearchResults", IDS_SEARCH_NO_RESULTS},
++      {"heliumExtensionKindLabel", IDS_HELIUM_EXTENSION_KIND_LABEL},
++      {"heliumExtensionKindAll", IDS_HELIUM_EXTENSION_KIND_ALL},
++      {"heliumExtensionKindFirefox", IDS_HELIUM_EXTENSION_KIND_FIREFOX},
++      {"heliumGetChromeExtensions", IDS_HELIUM_GET_CHROME_EXTENSIONS},
++      {"heliumGetFirefoxAddons", IDS_HELIUM_GET_FIREFOX_ADDONS},
++      {"heliumNoExtensionsOfKind", IDS_HELIUM_NO_EXTENSIONS_OF_KIND},
+       {"ok", IDS_OK},
+       {"save", IDS_SAVE},
+       {"searchResultsPlural", IDS_SEARCH_RESULTS_PLURAL},
+@@ -442,6 +448,9 @@ content::WebUIDataSource* CreateAndAddEx
+       {"pendingChangeWarning", IDS_PENDING_CHANGE_WARNING},
+   };
+   source->AddLocalizedStrings(kLocalizedStrings);
++  // A brand name, kept out of the .grd files so that Helium's name
++  // substitution doesn't turn it into "Helium".
++  source->AddString("heliumExtensionKindChrome", u"Chrome");
+ 
+   // Add localized generic strings that need '&' to be removed from them.
+   webui::AddLocalizedString(source, "edit", IDS_EDIT);
 --- a/tools/typescript/definitions/developer_private.d.ts
 +++ b/tools/typescript/definitions/developer_private.d.ts
 @@ -258,6 +258,7 @@ declare global {
@@ -509,22 +535,6 @@
        }
  
        export interface ProfileInfo {
---- a/chrome/browser/ui/webui/extensions/extensions_ui.cc
-+++ b/chrome/browser/ui/webui/extensions/extensions_ui.cc
-@@ -107,6 +107,13 @@ content::WebUIDataSource* CreateAndAddEx
-       {"learnMore", IDS_LEARN_MORE},
-       {"menu", IDS_MENU},
-       {"noSearchResults", IDS_SEARCH_NO_RESULTS},
-+      {"heliumExtensionKindLabel", IDS_HELIUM_EXTENSION_KIND_LABEL},
-+      {"heliumExtensionKindAll", IDS_HELIUM_EXTENSION_KIND_ALL},
-+      {"heliumExtensionKindChrome", IDS_HELIUM_EXTENSION_KIND_CHROME},
-+      {"heliumExtensionKindFirefox", IDS_HELIUM_EXTENSION_KIND_FIREFOX},
-+      {"heliumGetChromeExtensions", IDS_HELIUM_GET_CHROME_EXTENSIONS},
-+      {"heliumGetFirefoxAddons", IDS_HELIUM_GET_FIREFOX_ADDONS},
-+      {"heliumNoExtensionsOfKind", IDS_HELIUM_NO_EXTENSIONS_OF_KIND},
-       {"ok", IDS_OK},
-       {"save", IDS_SAVE},
-       {"searchResultsPlural", IDS_SEARCH_RESULTS_PLURAL},
 --- a/chrome/browser/extensions/api/developer_private/developer_private_event_router.h
 +++ b/chrome/browser/extensions/api/developer_private/developer_private_event_router.h
 @@ -121,6 +121,7 @@ class DeveloperPrivateEventRouter : publ
